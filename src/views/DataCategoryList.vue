@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import axios from 'axios'
+import { useDataClient, DataNotFoundError } from '@/data'
 
 import Code24RegularIcon from '@iconify-vue/fluent/code-24-regular'
 import Laptop24RegularIcon from '@iconify-vue/fluent/laptop-24-regular'
@@ -12,8 +12,8 @@ import Card from '@/components/widgets/Card.vue'
 import NProgress from '@/utils/progress'
 import TopNav from '@/components/TopNav.vue'
 
-import request from '@/utils/request'
 import initDetailData from '@/utils/initDetailData'
+import { useTitleManager } from '@/utils/title'
 
 import type { CategoryContent, NavData } from '@/types'
 
@@ -30,6 +30,8 @@ const pageData = reactive({
 
 const route = useRoute()
 const router = useRouter()
+const dataClient = useDataClient()
+const titleManager = useTitleManager()
 
 // utils
 const formatVersionRange = (range: [string, string | null]) => {
@@ -38,20 +40,33 @@ const formatVersionRange = (range: [string, string | null]) => {
 const getPath = (build: string) => {
     return '/detail/' + route.params.platform + '/' + build
 }
-// 请求数据
+const applyData = (entry: { dataType: string; content: unknown }) => {
+    initDetailData(entry, pageData, titleManager)
+    pageData.versionRange = formatVersionRange(
+        (entry.content as CategoryContent).range as [string, string | null]
+    )
+}
+// 加载数据
 const fetchData = async (platform: string) => {
+    const url = '/category/' + platform
+
+    // 首屏预填数据 / 已加载的数据包
+    const cached = dataClient.peek(url)
+    if (cached) {
+        applyData(cached)
+        return
+    }
+
     pageData.isLoading = true
     NProgress.start()
     try {
-        const { data: resp } = await request({
-            url: '/category/' + platform,
-            method: 'get',
-        })
-        initDetailData(resp, pageData)
-        pageData.versionRange = formatVersionRange(resp.content.range)
+        const entry = await dataClient.load(url)
+        applyData(entry)
     } catch (error) {
-        if (axios.isAxiosError(error) && error.response?.status === 404) {
+        if (error instanceof DataNotFoundError) {
             router.replace('/404')
+        } else {
+            console.error(error)
         }
     } finally {
         pageData.isLoading = false

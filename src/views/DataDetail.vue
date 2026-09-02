@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import axios from 'axios'
-import request from '@/utils/request'
+import { useDataClient, DataNotFoundError } from '@/data'
 
 import Box24RegularIcon from '@iconify-vue/fluent/box-24-regular'
 import Branch24RegularIcon from '@iconify-vue/fluent/branch-24-regular'
@@ -23,6 +22,7 @@ import Code from '@/components/widgets/Code.vue'
 import NProgress from '@/utils/progress'
 import TopNav from '@/components/TopNav.vue'
 import initDetailData from '@/utils/initDetailData'
+import { useTitleManager } from '@/utils/title'
 import type { DetailContent, NavData } from '@/types'
 
 defineOptions({
@@ -54,24 +54,34 @@ const pageData = reactive({
 
 const route = useRoute()
 const router = useRouter()
+const dataClient = useDataClient()
+const titleManager = useTitleManager()
 
 // 下载列表
 const downloads = computed(() => pageData.data.download ?? [])
 
 const fetchData = async (platform: string, build: string) => {
-    pageData.isLoading = true
+    const url = `/detail/${platform}/${build}`
     pageData.isError = false
+
+    // 首屏预填数据 / 已加载的数据包
+    const cached = dataClient.peek(url)
+    if (cached) {
+        initDetailData(cached, pageData, titleManager)
+        return
+    }
+
+    pageData.isLoading = true
     NProgress.start()
     try {
-        const { data: resp } = await request({
-            url: `/detail/${platform}/${build}`,
-            method: 'get',
-        })
-        initDetailData(resp, pageData)
+        const entry = await dataClient.load(url)
+        initDetailData(entry, pageData, titleManager)
     } catch (error) {
         pageData.isError = true
-        if (axios.isAxiosError(error) && error.response?.status === 404) {
+        if (error instanceof DataNotFoundError) {
             router.replace('/404')
+        } else {
+            console.error(error)
         }
     } finally {
         pageData.isLoading = false

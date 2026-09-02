@@ -5,7 +5,7 @@
     - https://github.com/microsoft/fluentui/blob/@fluentui/react-components_v9.74.2/packages/react-components/react-motion-components-preview/library/src/components/Collapse/Collapse.ts
 -->
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { useToastStore } from '@/stores/toast'
 import Toast from './Toast.vue'
@@ -13,6 +13,11 @@ import Toast from './Toast.vue'
 defineOptions({ name: 'WidgetToaster' })
 
 const store = useToastStore()
+// 避免客户端 hydration 会把 body 下的其他节点误判为 Teleport 子节点并移除
+const isMounted = ref(false)
+onMounted(() => {
+    isMounted.value = true
+})
 const positions = ['top', 'top-end', 'top-start', 'bottom', 'bottom-end', 'bottom-start'] as const
 const grouped = computed(() => {
     const map: Record<string, typeof store.toasts> = {}
@@ -70,7 +75,7 @@ function onLeave(el: Element, done: () => void) {
 </script>
 
 <template>
-    <Teleport to="body">
+    <Teleport v-if="isMounted" to="body">
         <div v-for="pos in positions" :key="pos" :class="['toaster', `pos-${pos}`]">
             <TransitionGroup name="toast" :css="false" @enter="onEnter" @leave="onLeave">
                 <Toast

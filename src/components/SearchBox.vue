@@ -35,8 +35,10 @@ const updatePosition = () => {
         width: `${rect.width}px`,
     }
 }
+const isMounted = ref(false)
 // 监听页面窗口大小变化和滚动事件，更新下拉框位置
 onMounted(() => {
+    isMounted.value = true
     updatePosition()
     window.addEventListener('resize', updatePosition)
     window.addEventListener('scroll', updatePosition, true)
@@ -159,7 +161,8 @@ const onFocus = () => {
                 <Search24RegularIcon width="18" height="18" />
             </template>
         </Input>
-        <Teleport to="body">
+        <!-- 避免 hydration 误判 body 子节点 -->
+        <Teleport v-if="isMounted" to="body">
             <div v-if="isOpen" class="build-search-dropdown" :style="dropdownStyle">
                 <div
                     v-for="(item, index) in results"

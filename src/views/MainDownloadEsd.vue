@@ -5,7 +5,7 @@ import DownloadEsd from '@/components/DownloadEsd.vue'
 import Tab from '@/components/widgets/Tab.vue'
 import Tablist from '@/components/widgets/Tablist.vue'
 
-import request from '@/utils/request'
+import { useDataClient } from '@/data'
 import NProgress from '@/utils/progress'
 import type { DownloadEsdCategory, DownloadEsdItem } from '@/types/data'
 
@@ -22,19 +22,54 @@ const currentValueName = computed(() => {
     return menuData.data.find((cat) => cat.value === selectedValue.value)?.name
 })
 
+const dataClient = useDataClient()
+let lastRequestedValue: string | undefined
+
+// data
+const fetchData = async (value: string) => {
+    lastRequestedValue = value
+    const url = `/download/esd/${value}`
+    // 首屏预填数据 / 已加载的数据包
+    const cached = dataClient.peek<DownloadEsdItem[]>(url)
+    if (cached) {
+        pageData.data = cached.content
+        pageData.isLoading = false
+        return
+    }
+    pageData.isLoading = true
+    try {
+        const entry = await dataClient.load<DownloadEsdItem[]>(url)
+        pageData.data = entry.content
+    } catch (error) {
+        console.error(error)
+    } finally {
+        pageData.isLoading = false
+    }
+}
+
+// 应用 Tab 菜单
+const applyMenu = (content: DownloadEsdCategory[]) => {
+    menuData.data = content
+    menuData.isLoading = false
+    if (content.length > 0) {
+        const first = content[0].value
+        selectedValue.value = first
+        void fetchData(first)
+    }
+}
+
 // 获取 Tab 的目录
 const fetchMenu = async () => {
+    const cached = dataClient.peek<DownloadEsdCategory[]>('/download/esd')
+    if (cached) {
+        applyMenu(cached.content)
+        return
+    }
     menuData.isLoading = true
     NProgress.start()
     try {
-        const { data: resp } = await request({
-            url: '/download/esd',
-            method: 'get',
-        })
-        menuData.data = resp.content
-        if (resp.content.length > 0) {
-            selectedValue.value = resp.content[0].value
-        }
+        const entry = await dataClient.load<DownloadEsdCategory[]>('/download/esd')
+        applyMenu(entry.content)
     } catch (error) {
         console.error(error)
     } finally {
@@ -43,27 +78,11 @@ const fetchMenu = async () => {
     }
 }
 
-// data
-const fetchData = async (value: string) => {
-    pageData.isLoading = true
-    try {
-        const { data: resp } = await request({
-            url: `/download/esd/${value}`,
-            method: 'get',
-        })
-        pageData.data = resp.content
-    } catch (error) {
-        console.error(error)
-    } finally {
-        pageData.isLoading = false
-    }
-}
-
 fetchMenu()
 
 // 监听 selectedValue 的变化，更新页面数据
 watch(selectedValue, (value) => {
-    if (value) fetchData(value)
+    if (value && value !== lastRequestedValue) fetchData(value)
 })
 </script>
 

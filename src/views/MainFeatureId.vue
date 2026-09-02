@@ -35,9 +35,14 @@ const handleTabChange = (value: string) => {
 store.fetchMenu(route.params.id as string)
 
 // 监听 selectedCategory 的变化，更新页面数据
-watch(selectedCategory, (category) => {
-    if (category) store.fetchData(category)
-})
+watch(
+    selectedCategory,
+    (category) => {
+        if (category) store.fetchData(category)
+    },
+    // 首屏菜单缓存同步命中时，立即加载当前分类内容
+    { immediate: true }
+)
 watch(
     () => route.params.id,
     (id) => {
