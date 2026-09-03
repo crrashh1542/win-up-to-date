@@ -30,6 +30,12 @@ export default defineConfig(({ isSsrBuild }) => ({
                       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
                       injectRegister: 'script-defer',
                       registerType: 'autoUpdate',
+                      workbox: {
+                          // 全站 SSG
+                          globPatterns: ['**/*.{js,css,ico,png,svg,webmanifest,woff,woff2}'],
+                          // 避免离线访问任意路径都返回首页 HTML
+                          navigateFallback: null as unknown as string,
+                      },
                       manifest: {
                           name: 'Windows Up-to-Date',
                           short_name: 'wutd',
