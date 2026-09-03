@@ -18,10 +18,19 @@ const { app, pinia, router } = createWutdApp({
     ssr: Boolean(initial),
 })
 
-// 空闲时预加载完整数据包
-const warmData = () => {
-    void data.preload().catch(() => {})
+let dataPrefetched = false
+const prefetchDataOnIntent = (event: Event) => {
+    if (dataPrefetched) return
+    const target = event.target
+    if (!(target instanceof Element)) return
+    if (!target.closest('a[href^="/"]')) return
+    dataPrefetched = true
+    void data.preload().catch(() => {
+        dataPrefetched = false
+    })
 }
+window.addEventListener('pointerover', prefetchDataOnIntent, { passive: true, capture: true })
+window.addEventListener('focusin', prefetchDataOnIntent, { passive: true })
 
 // 初始导航完成后挂载，避免 hydration mismatch
 router
@@ -31,16 +40,6 @@ router
 
         // 本地设置在 hydration 完成后再恢复
         useSettingsStore(pinia).restoreSettings()
-
-        type IdleWindow = Window & {
-            requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
-        }
-        const idleWindow = window as IdleWindow
-        if (typeof idleWindow.requestIdleCallback === 'function') {
-            idleWindow.requestIdleCallback(warmData, { timeout: 3000 })
-        } else {
-            window.setTimeout(warmData, 1500)
-        }
     })
     .catch((error) => {
         console.error('[wutd] 应用挂载失败：', error)

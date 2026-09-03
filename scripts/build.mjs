@@ -12,7 +12,6 @@ process.env.WU_ENV_CI = isCI ? 'true' : 'false'
 
 const distDir = path.join(repoRoot, 'dist')
 const ssrOutDir = path.join(repoRoot, '.ssr-dist')
-const edgeoneConfigPath = path.join(repoRoot, 'edgeone.json')
 
 const elapsed = (start) => `${((performance.now() - start) / 1000).toFixed(2)}s`
 
@@ -27,13 +26,13 @@ try {
     // 2. 客户端构建
     const tClient = performance.now()
     await build()
-    console.log(`[build] 客户端构建完成（${elapsed(tClient)}）`)
+    console.log(`[build] 客户端构建完成，用时 ${elapsed(tClient)}`)
 
     // 3. 写出数据包与搜索索引
     const written = writeDatasetArtifacts(dataset, distDir)
     console.log(
-        `[build] 数据包 ${written.dataFile}（${(written.dataBytes / 1024).toFixed(1)} KB）、` +
-            `搜索索引 ${written.searchFile}（${(written.searchBytes / 1024).toFixed(1)} KB）已写入 ${written.dataDir}`
+        `[build] 数据包 ${written.dataFile}，` +
+            `搜索索引 ${written.searchFile} 已写入 ${written.dataDir}`
     )
 
     // 4. SSR 构建
@@ -51,7 +50,7 @@ try {
     if (!fs.existsSync(ssrEntry)) {
         throw new Error(`[build] SSR 产物缺少入口：${ssrEntry}`)
     }
-    console.log(`[build] SSR 构建完成（${elapsed(tSsr)}）`)
+    console.log(`[build] SSR 构建完成，用时 ${elapsed(tSsr)}`)
 
     // 5. 逐路由预渲染写 HTML
     const { render, serializeInitialPayload } = await import(pathToFileURL(ssrEntry).href)
@@ -71,8 +70,8 @@ try {
         console.warn('[build][WARN] ' + warning)
     }
     console.log(
-        `[build] 预渲染完成：${stats.routeCount} 条路由 -> ${stats.htmlCount} 个 HTML 文件，` +
-            `耗时 ${(stats.durationMs / 1000).toFixed(2)}s，单页 ${(stats.minBytes / 1024).toFixed(1)}–${(stats.maxBytes / 1024).toFixed(1)} KB`
+        `[build] 预渲染完成，${stats.routeCount} routes -> ${stats.htmlCount} HTMLs，` +
+            `用时 ${(stats.durationMs / 1000).toFixed(2)}s`
     )
 
     // 6. 自检
@@ -81,16 +80,10 @@ try {
         throw new Error(`[build] 以下路由缺少预渲染 HTML：\n  ${missing.join('\n  ')}`)
     }
 
-    // 7. 复制 EdgeOne 配置
-    if (!fs.existsSync(edgeoneConfigPath)) {
-        throw new Error(`[build] 缺少 EdgeOne 配置文件：${edgeoneConfigPath}`)
-    }
-    fs.copyFileSync(edgeoneConfigPath, path.join(distDir, 'edgeone.json'))
-
-    // 8. 清理 SSR 临时产物
+    // 7. 清理 SSR 临时产物
     fs.rmSync(ssrOutDir, { recursive: true, force: true })
 
-    // 9. 产物统计
+    // 8. 产物统计
     let fileCount = 0
     let totalBytes = 0
     const walk = (dir) => {

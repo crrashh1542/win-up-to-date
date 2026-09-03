@@ -1,15 +1,42 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { resolve } from 'path'
 import { VitePWA } from 'vite-plugin-pwa'
 import vue from '@vitejs/plugin-vue'
 
 // 获取构建信息
 import prebuild from './scripts/prebuild.mjs'
+import { loadDataset } from './scripts/lib/dataset.mjs'
 const buildInfo = prebuild()
 
 // 注：数据产物文件名由构建编排脚本在调用 Vite 前写入环境变量，默认值仅用于本地 dev
 const dataFile = process.env.WUTD_DATA_FILE || '/data/wutd.json'
 const searchFile = process.env.WUTD_SEARCH_FILE || '/data/search.json'
+
+// 开发模式搜索索引
+const devSearchIndexPlugin = (): Plugin => {
+    let payload: string | null = null
+    return {
+        name: 'wutd-dev-search-index',
+        apply: 'serve',
+        configureServer(server) {
+            server.middlewares.use('/data/search.json', (_req, res) => {
+                if (payload === null) {
+                    try {
+                        payload = loadDataset().searchJson
+                    } catch (err) {
+                        res.statusCode = 500
+                        res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+                        res.end(String(err))
+                        return
+                    }
+                }
+                res.setHeader('Content-Type', 'application/json; charset=utf-8')
+                res.setHeader('Cache-Control', 'no-store')
+                res.end(payload)
+            })
+        },
+    }
+}
 
 // https://vitejs.dev/config/
 export default defineConfig(({ isSsrBuild }) => ({
@@ -22,6 +49,7 @@ export default defineConfig(({ isSsrBuild }) => ({
     },
     plugins: [
         vue(),
+        devSearchIndexPlugin(),
         // SSR 构建只产出服务端入口，不生成 Service Worker / manifest
         ...(isSsrBuild
             ? []
@@ -35,6 +63,14 @@ export default defineConfig(({ isSsrBuild }) => ({
                           globPatterns: ['**/*.{js,css,ico,png,svg,webmanifest,woff,woff2}'],
                           // 避免离线访问任意路径都返回首页 HTML
                           navigateFallback: null as unknown as string,
+                          runtimeCaching: [
+                              {
+                                  // 搜索索引
+                                  urlPattern: /\/data\/search\.[^/]+\.json$/,
+                                  handler: 'StaleWhileRevalidate',
+                                  options: { cacheName: 'wutd-search-index' },
+                              },
+                          ],
                       },
                       manifest: {
                           name: 'Windows Up-to-Date',
@@ -115,11 +151,6 @@ export default defineConfig(({ isSsrBuild }) => ({
                                   name: 'vendor-vue',
                                   test: /@vue\/reactivity|runtime-core/,
                                   priority: 11,
-                              },
-                              {
-                                  name: 'vendor-axios',
-                                  test: /axios/,
-                                  priority: 10,
                               },
                               {
                                   name: 'vendor-iconify',

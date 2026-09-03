@@ -43,8 +43,19 @@ jobs:
                   pnpm type-check
                   pnpm lint
 
+            - name: 📦 Checkout data repository
+              id: data
+              uses: actions/checkout@v7
+              with:
+                  repository: crrashh1542/win-up-to-date-data
+                  ref: data
+                  path: data-repo
+                  fetch-depth: '0'
+
             - name: ⚙️ Build production pages
               id: build
+              env:
+                  WUTD_DATA_DIR: ${{ github.workspace }}/data-repo
               run: |
                   pnpm build --ci
 

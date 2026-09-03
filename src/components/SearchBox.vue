@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import axios from 'axios'
 
 import Search24RegularIcon from '@iconify-vue/fluent/search-24-regular'
 
 import Input from './widgets/Input.vue'
-import request from '@/utils/request'
 import debounce from '@/utils/debounce'
 import { useToastStore } from '@/stores/toast'
+import { filterSearchIndex, loadSearchIndex } from '@/data/search'
 import type { SearchBuildItem } from '@/types/data'
 
 defineOptions({ name: 'PageSearchBox' })
@@ -36,50 +35,84 @@ const updatePosition = () => {
     }
 }
 const isMounted = ref(false)
+const preloadSearchIndex = () => {
+    // 预加载失败不打扰用户，实际搜索时再提示
+    void loadSearchIndex().catch(() => {})
+}
+
+let idleHandle: number | null = null
+let preloadTimer: ReturnType<typeof setTimeout> | null = null
+
 // 监听页面窗口大小变化和滚动事件，更新下拉框位置
 onMounted(() => {
     isMounted.value = true
     updatePosition()
     window.addEventListener('resize', updatePosition)
     window.addEventListener('scroll', updatePosition, true)
+    // 空闲时预加载静态搜索索引
+    if (typeof window.requestIdleCallback === 'function') {
+        idleHandle = window.requestIdleCallback(() => preloadSearchIndex(), { timeout: 3000 })
+    } else {
+        preloadTimer = setTimeout(preloadSearchIndex, 1500)
+    }
 })
 onUnmounted(() => {
     window.removeEventListener('resize', updatePosition)
     window.removeEventListener('scroll', updatePosition, true)
+    if (idleHandle !== null) window.cancelIdleCallback?.(idleHandle)
+    if (preloadTimer) clearTimeout(preloadTimer)
 })
 
-const doSearch = debounce(async (q: string) => {
+// 搜索请求序号
+let searchSeq = 0
+let loadErrorNotified = false
+
+const doSearch = debounce(async () => {
+    const seq = ++searchSeq
+    const trimmed = query.value.trim()
     // 如果搜索框为空，则清空结果并关闭下拉框
-    const trimmed = q.trim()
     if (!trimmed) {
         results.value = []
+        activeIndex.value = -1
         isOpen.value = false
         return
     }
     try {
-        const { data: resp } = await request({
-            url: '/search',
-            method: 'get',
-            params: { build: trimmed },
-        })
-        results.value = Array.isArray(resp.content) ? resp.content : []
+        const index = await loadSearchIndex()
+        if (seq !== searchSeq) return
+        loadErrorNotified = false
+        results.value = filterSearchIndex(index.items, trimmed)
         activeIndex.value = -1
         isOpen.value = results.value.length > 0
     } catch (err) {
+        if (seq !== searchSeq) return
         console.log(err)
-        if (axios.isAxiosError(err)) {
+        results.value = []
+        activeIndex.value = -1
+        isOpen.value = false
+        if (!loadErrorNotified) {
+            loadErrorNotified = true
             toast.show({
                 title: '搜索失败',
-                body: err.response?.data?.message ?? '网络异常',
+                body: '搜索索引加载失败，请稍后重试',
                 intent: 'error',
             })
         }
-        results.value = []
-        isOpen.value = false
     }
 }, 300)
-// 监听搜索框的输入变化，触发搜索
-watch(query, (q) => doSearch(q))
+
+// 触发搜索
+watch(query, () => {
+    if (!query.value.trim()) {
+        // 立即清理并作废进行中的查询
+        searchSeq++
+        results.value = []
+        activeIndex.value = -1
+        isOpen.value = false
+        return
+    }
+    doSearch()
+})
 
 const go = (platform: string, build: string) => {
     router.push(`/detail/${platform}/${build}`)
@@ -140,6 +173,7 @@ const onFocusOut = (e: FocusEvent) => {
     }
 }
 const onFocus = () => {
+    preloadSearchIndex()
     if (query.value.trim() && results.value.length > 0) {
         isOpen.value = true
     }
@@ -147,7 +181,7 @@ const onFocus = () => {
 </script>
 
 <template>
-    <div ref="searchRef" class="build-search">
+    <div ref="searchRef" class="build-search" @pointerenter="preloadSearchIndex">
         <Input
             v-model="query"
             placeholder="搜索 build ......"

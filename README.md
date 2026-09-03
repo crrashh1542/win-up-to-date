@@ -17,6 +17,7 @@
 本项目所用的图标均来自 [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) 和 [iconfont](https://www.iconfont.cn/manage/index?manage_type=myprojects&projectId=4217937)。本项目的数据托管于公开的仓库 [win-up-to-date-data](https://github.com/crrashh1542/win-up-to-date-data)，当前数据量较少，正在持续抽出精力更新数据中！如果你愿意帮助我们更新数据也欢迎加入！
 
 ## 部署
+
 本项目需要 Node.js（版本 >= 24）和 pnpm（版本 > 9）环境。
 
 ```bash
@@ -25,15 +26,23 @@ cd win-up-to-date
 pnpm install
 ```
 
-由于本项目的服务端也做了一个独立的 npm 子包，如果需要运行服务端，则也要先安装服务端相关的依赖。更详细的信息，各位可以参阅 [server/README.md](./server/README.md)
+### 本地开发
+
+数据来自数据仓库 [win-up-to-date-data](https://github.com/crrashh1542/win-up-to-date-data)。本地开发时仍可用 `server/` 子包提供 `/v2` 接口，需先安装其依赖，详见 [server/README.md](./server/README.md)：
+
 ```bash
 cd server/
 pnpm install
-# 可通过 WUTD_PORT 环境变量指定服务端的监听端口，默认端口号为 9884
-WUTD_PORT=9900 pnpm start
+# 可通过 WUTD_PORT 指定服务端的监听端口，默认端口号为 9884
+export WUTD_PORT=9900
+# 可通过 WUTD_DATA_DIR 指向任意数据仓库 checkout，默认读取 server/data
+export WUTD_DATA_DIR=/path/to/data
+
+pnpm start
 ```
 
-然后再启动开发环境（web 服务默认端口为 9883）：
+然后在项目根目录启动开发环境：
+
 ```bash
 # 同时启动 web 和后端
 pnpm dev
@@ -41,19 +50,21 @@ pnpm dev
 pnpm dev:web
 # 只启动后端数据服务
 pnpm dev:api
-``` 
+```
 
 ### 生产构建
+
 ```bash
-pnpm build
+pnpm build          # 本地构建
 ```
-由于本站点为全站 SSG，故会在构建完成后再次渲染才会完成构建，部署时上传 `dist/` 目录即可。
+
+由于本项目为全站 SSG，构建流程 Vite client 构建、写出静态数据包与搜索索引、SSR 构建并预渲染。部署时上传 `dist/` 目录构建产物即可。
 
 ## 分支相关
 
 本项目尝试复制 Windows 的分支模式，分支采用 `代号/开发内容或阶段` 的命名规则。
 
-例如，`wu` 开头的分支为主线开发分支，包含低兼容性的最新变更，如 [`wu/main`](https://github.com/crrashh1542/win-up-to-date/tree/wu/main) 是本项目的主开发分支，一般不会部署到我们的生产环境服务器。在项目中，`/` 分隔符会被替换为 `_` 号。
+例如，`wu` 开头的分支为主线开发分支，包含低兼容性的最新变更，如 [`wu/main`](https://github.com/crrashh1542/win-up-to-date/tree/wu/main) 是本项目的主开发分支，一般不会部署到生产环境。在项目中，`/` 分隔符会被替换为 `_` 号。
 
 以其它代号开头的分支为某版本阶段的发布分支（即所有 Releases 都经由此分支），以下列表内加粗行表示为当前工作进行的分支。
 

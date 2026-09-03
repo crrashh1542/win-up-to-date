@@ -36,7 +36,7 @@ const getTime = () => {
     let timezoneString = `${timezoneSign}${String(offsetHours).padStart(2, '0')}:${String(offsetMinutes).padStart(2, '0')}`
     // 组合格式
     let formattedTime = `${year}-${month}-${day}T${hours}:${minutes}:${seconds}${timezoneString}`
-    console.log('[buildInfo] 已获取构建时间：' + formattedTime)
+    console.log('[info] 已获取构建时间：' + formattedTime)
     return formattedTime
 }
 
@@ -46,7 +46,7 @@ const getHash = () => {
         execCmd('git rev-parse --short HEAD') ||
         process.env.GITHUB_SHA?.slice(0, 7) ||
         'unknown'
-    console.log('[buildInfo] 已获取当前提交 hash：' + buildHash)
+    console.log('[info] 已获取当前提交 hash：' + buildHash)
     return buildHash
 }
 
@@ -57,7 +57,7 @@ const getBuild = () => {
         process.env.GITHUB_RUN_NUMBER ||
         '0'
     const buildTime = Number.parseInt(buildStr, 10)
-    console.log('[buildInfo] 已获取构建数：' + buildTime)
+    console.log('[info] 已获取构建数：' + buildTime)
     return Number.isNaN(buildTime) ? 0 : buildTime
 }
 
@@ -69,7 +69,7 @@ const getBranch = () => {
         process.env.GITHUB_REF?.split('/').pop() ||
         'unknown'
     buildBranch = buildBranch.replaceAll('/', '_')
-    console.log('[buildInfo] 已获取当前分支：' + buildBranch)
+    console.log('[info] 已获取当前分支：' + buildBranch)
     return buildBranch
 }
 
@@ -86,12 +86,10 @@ const assembleInfo = () => {
     // 当构建命令带有 --ci 参数时，标记当前构建为 CI 构建
     content.ci = process.env.WU_ENV_CI === 'true'
 
-    // 当版本号不是干净的 semver（x.y.z）时，标记当前构建为 Beta 构建
+    // 当版本号不是干净的 semver 时，标记当前构建为 Beta 构建
     content.beta = !/^\d+\.\d+\.\d+$/.test(packageInfo.version)
 
     return content
 }
 
-// STEP7 -------- 导出函数
-// 注入方式由消费方（vite.config.ts）决定：通过 define 注入为全局常量 __BUILD_INFO__
 export default assembleInfo

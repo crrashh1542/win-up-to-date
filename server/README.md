@@ -1,5 +1,7 @@
 # Windows Up-to-Date API Server
 
+> **归档说明**：站点已改造为全站 SSG，生产环境不再需要常驻服务端。本目录现仅作为本地开发辅助构建。
+
 `main.js` 是 Windows Up-to-Date 项目的数据服务端文件，默认端口为 9884。当前服务端版本详见 [package.json](./package.json)，API 设计版本为 v2
 
 ## 运行方式

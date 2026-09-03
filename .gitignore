@@ -1,6 +1,7 @@
 .DS_Store
 node_modules
 dist
+.edgeone
 
 # local env files
 .env.local
@@ -23,3 +24,12 @@ pnpm-debug.log*
 
 # server 运行时临时产物
 server/.tmp/
+
+# AI Agents
+.claude/
+.codex/
+.cursor/
+.dsh/
+.opencode/
+.zcode/
+.workbuddy/

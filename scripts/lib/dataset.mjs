@@ -19,7 +19,6 @@ const REQUIRED_FILES = [
     'index/viveid.json',
     'index/download.json',
     'index/download-esd.json',
-    'version.json',
 ]
 
 export const resolveDataRoot = (dataRoot) => {
@@ -72,12 +71,43 @@ export const readDataVersion = (dataRoot) => {
     } catch {
         // ignore，回退 version.json
     }
-    const v = readJsonFile(path.join(dataRoot, 'version.json'), 'version.json')
+    const fallbackPath = path.join(dataRoot, 'version.json')
+    if (!fs.existsSync(fallbackPath)) {
+        throw new Error(
+            `[dataset] 无法通过 git 读取数据版本，且缺少 version.json（数据目录：${dataRoot}）`
+        )
+    }
+    const v = readJsonFile(fallbackPath, 'version.json')
     return {
         hash: v.hash ?? 'unknown',
         date: v.date ?? 'unknown',
         source: 'version.json',
     }
+}
+
+const parseBuild = (build) => {
+    const match = /^(\d+(?:\.\d+)*)(.*)$/.exec(build)
+    if (!match) return null
+    return { nums: match[1].split('.').map(Number), suffix: match[2] }
+}
+
+/** 版本号降序 */
+const compareBuildDesc = (a, b) => {
+    const pa = parseBuild(a)
+    const pb = parseBuild(b)
+    if (pa && pb) {
+        const len = Math.max(pa.nums.length, pb.nums.length)
+        for (let i = 0; i < len; i++) {
+            const na = pa.nums[i] ?? 0
+            const nb = pb.nums[i] ?? 0
+            if (na !== nb) return nb - na
+        }
+        if (pa.suffix !== pb.suffix) return pa.suffix < pb.suffix ? -1 : 1
+        return 0
+    }
+    if (pa) return -1
+    if (pb) return 1
+    return 0
 }
 
 /** 搜索索引 */
@@ -89,6 +119,13 @@ const buildSearchItems = (detailDir) => {
             items.push([build, platform])
         }
     }
+    items.sort((a, b) => {
+        const byVersion = compareBuildDesc(a[0], b[0])
+        if (byVersion !== 0) return byVersion
+        if (a[0] !== b[0]) return a[0] < b[0] ? -1 : 1
+        if (a[1] !== b[1]) return a[1] < b[1] ? -1 : 1
+        return 0
+    })
     return items
 }
 
